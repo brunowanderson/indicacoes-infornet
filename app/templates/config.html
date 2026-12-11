@@ -1,0 +1,47 @@
+{% extends "base.html" %}{% block titulo %}Configurações{% endblock %}
+{% block corpo %}
+<div class="head"><div><h1>Configurações</h1><p>Conexão com o SGP e regras do programa de indicações.</p></div></div>
+<div class="grid2">
+<form class="card" method="post" id="fCfg" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="acao" value="sgp">
+  <h2>Conexão com o SGP</h2><p class="sub">Token e app gerados no SGP em Administração → Integrações → Tokens.</p>
+  <div class="stat {{ 'ok' if conf.sgp_token else '' }}" id="cStat" role="status"><span class="dot"></span><span id="cStatT">{% if conf.sgp_token %}Configurado: {{ conf.sgp_url }} · app "{{ conf.sgp_app }}"{% else %}SGP ainda não configurado{% endif %}</span></div>
+  <div class="f"><label for="sgp_url">Endereço do SGP</label><input id="sgp_url" name="sgp_url" type="url" placeholder="https://infornet.sgp.net.br" value="{{ conf.sgp_url }}" required><span class="hint">O mesmo endereço que você usa para entrar no SGP, sem nada depois do domínio.</span></div>
+  <div class="f"><label for="sgp_app">Nome do app no SGP</label><input id="sgp_app" name="sgp_app" value="{{ conf.sgp_app }}" required></div>
+  <div class="f"><label for="sgp_token">Token</label><div class="inl"><input id="sgp_token" name="sgp_token" type="password" placeholder="{{ 'Token salvo (•••• ' ~ tok_fim ~ '). Cole outro para trocar.' if tok_fim else 'Cole aqui o token gerado no SGP' }}" {{ '' if tok_fim else 'required' }}><button type="button" id="cShow" aria-pressed="false">Mostrar</button></div><span class="hint">Fica guardado só neste servidor e não aparece de novo na tela.</span></div>
+  <div class="row2">
+    <div class="f"><label for="sync_minutos">Sincronizar com o SGP</label><select id="sync_minutos" name="sync_minutos">{% for v, t in [('60','A cada 1 hora'),('360','A cada 6 horas'),('1440','1 vez por dia, às 06:00')] %}<option value="{{ v }}" {{ 'selected' if conf.sync_minutos==v }}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="f"><label for="sgp_timeout">Tempo limite (segundos)</label><select id="sgp_timeout" name="sgp_timeout">{% for v in ['10','30','60'] %}<option {{ 'selected' if conf.sgp_timeout==v }}>{{ v }}</option>{% endfor %}</select></div>
+  </div>
+  <details><summary>Avançado</summary>
+    <div class="f" style="margin-top:10px"><label for="sgp_ep_cliente">Endpoint de consulta de cliente</label><input id="sgp_ep_cliente" name="sgp_ep_cliente" value="{{ conf.sgp_ep_cliente }}"></div>
+    <div class="f"><label for="sgp_ep_titulos">Endpoint de títulos</label><input id="sgp_ep_titulos" name="sgp_ep_titulos" value="{{ conf.sgp_ep_titulos }}"></div>
+    <div class="f"><label for="sgp_formato">Formato do envio</label><select id="sgp_formato" name="sgp_formato"><option value="json" {{ 'selected' if conf.sgp_formato!='form' }}>JSON</option><option value="form" {{ 'selected' if conf.sgp_formato=='form' }}>Formulário (x-www-form-urlencoded)</option></select></div>
+  </details>
+  <div class="f" style="margin-top:12px"><label for="cpf_teste">CPF de um cliente para testar (opcional)</label><input id="cpf_teste" inputmode="numeric" placeholder="000.000.000-00"></div>
+  <div class="acts"><button type="button" id="cTest">Testar conexão</button><button class="pri">Salvar</button></div>
+</form>
+<div style="display:grid;gap:22px">
+<form class="card" method="post"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="acao" value="regras">
+  <h2>Regras da comissão</h2><p class="sub">Valem para as próximas comissões liberadas.</p>
+  <div class="f"><label for="pct">Comissão sobre a 1ª mensalidade (%)</label><input id="pct" name="pct" inputmode="decimal" value="{{ pct|int if pct==pct|int else pct }}" required></div>
+  <label class="chk"><input type="checkbox" name="ex_conta" {{ 'checked' if conf.ex_conta=='1' }}> Ex-cliente conta como indicação</label>
+  <p class="note">Cancelamento depois da liberação não tira a comissão: ela é paga no fechamento do mesmo jeito.</p>
+  <div class="acts"><button class="pri">Salvar regras</button></div></form>
+<div class="card"><h2>Últimas sincronizações</h2>
+  {% for l in logs %}<p style="margin:0 0 8px;font-size:14px"><span class="dot" style="display:inline-block;background:{{ 'var(--g)' if l.ok else 'var(--red)' }}"></span> {{ l.quando|dthr }} — {{ l.resumo }}</p>
+  {% else %}<p class="note">Nenhuma ainda.</p>{% endfor %}
+  <p><a href="{{ url_for('diagnostico') }}">Diagnóstico: ver a resposta do SGP para um CPF</a></p></div>
+</div></div>
+{% endblock %}
+{% block js %}<script>{
+const $=s=>document.querySelector(s);
+$('#cShow').onclick=e=>{const i=$('#sgp_token'),s=i.type==='password';i.type=s?'text':'password';e.target.textContent=s?'Ocultar':'Mostrar';e.target.setAttribute('aria-pressed',s)};
+$('#cpf_teste').addEventListener('input',e=>e.target.value=mascara(e.target.value));
+$('#cTest').onclick=async()=>{
+  const st=$('#cStat'),t=$('#cStatT');st.className='stat';t.textContent='Testando conexão…';
+  const fd=new FormData($('#fCfg'));fd.set('cpf_teste',$('#cpf_teste').value);
+  try{const r=await fetch({{ url_for('testar')|tojson }},{method:'POST',body:fd});const j=await r.json();st.className='stat '+(j.ok?'ok':'err');t.textContent=j.msg}
+  catch(e){st.className='stat err';t.textContent='Falha ao testar: '+e}
+};
+}</script>{% endblock %}

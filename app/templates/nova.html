@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block titulo %}Nova indicação{% endblock %}
+{% block corpo %}
+<div class="head"><div><h1>Nova indicação</h1><p>O CPF é consultado no SGP antes de registrar.</p></div></div>
+<form class="card form" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf() }}">
+  <div class="f"><label for="tecnico_id">Técnico que indicou</label><select id="tecnico_id" name="tecnico_id" required><option value="">Escolha…</option>{% for t in tecs %}<option value="{{ t.id }}" {{ 'selected' if f.get('tecnico_id')==t.id|string }}>{{ t.nome }}</option>{% endfor %}</select></div>
+  <div class="f"><label for="cpf">CPF ou CNPJ do cliente</label><div class="inl"><input id="cpf" name="cpf" inputmode="numeric" placeholder="000.000.000-00" value="{{ f.get('cpf','') }}" required><button type="button" id="chk">Consultar SGP</button></div></div>
+  <div class="sgp" id="sgpRes" role="status"></div>
+  <div class="f"><label for="cliente">Nome do cliente</label><input id="cliente" name="cliente" value="{{ f.get('cliente','') }}" required></div>
+  <div class="row2"><div class="f"><label for="telefone">Telefone</label><input id="telefone" name="telefone" inputmode="tel" value="{{ f.get('telefone','') }}"></div>
+  <div class="f"><label for="endereco">Endereço / bairro</label><input id="endereco" name="endereco" value="{{ f.get('endereco','') }}"></div></div>
+  <label class="chk" id="forcarBox" hidden><input type="checkbox" name="forcar" value="1"> O SGP está fora do ar: registrar mesmo assim (a sincronização confere depois)</label>
+  <div class="acts"><a class="btn" href="{{ url_for('indicacoes') }}">Cancelar</a><button class="pri">Registrar</button></div>
+</form>
+{% endblock %}
+{% block js %}<script>ligarVerificacao({{ url_for('api_verificar')|tojson }})</script>{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block titulo %}Técnicos{% endblock %}
+{% block corpo %}
+<div class="head"><div><h1>Técnicos</h1><p>Cada técnico tem um link pessoal para registrar indicações pelo celular e acompanhar as comissões.</p></div></div>
+<form class="tools" method="post"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="acao" value="novo">
+  <input class="grow" name="nome" placeholder="Nome do técnico" aria-label="Nome" required><input name="telefone" placeholder="Telefone" aria-label="Telefone"><input class="grow" name="pix" placeholder="Chave PIX" aria-label="Chave PIX"><button class="pri">Adicionar</button></form>
+<div class="scroll"><table class="stack"><thead><tr><th>Técnico</th><th>Chave PIX</th><th class="num">Indicações</th><th class="num">Convertidas</th><th class="num">Total recebido</th><th>Link do técnico</th></tr></thead><tbody>
+{% for t in tecs %}<tr {% if not t.ativo %}style="opacity:.55"{% endif %}>
+  <td><b>{{ t.nome }}</b>{% if not t.ativo %}<span class="tag c">Inativo</span>{% endif %}<br><small>{{ t.telefone or '' }}</small></td>
+  <td>{{ t.pix or '—' }}</td><td class="num">{{ t.qtd }}</td><td class="num">{{ t.conv or 0 }}</td><td class="num">{{ t.recebido|brl }}</td>
+  <td>{% if t.ativo %}<button type="button" data-copiar="{{ base }}{{ url_for('portal', codigo=t.codigo) }}">Copiar link</button>{% endif %}
+    <details style="margin-top:6px"><summary>Editar</summary>
+      <form method="post" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="id" value="{{ t.id }}"><input type="hidden" name="acao" value="salvar">
+        <div class="f"><input name="nome" value="{{ t.nome }}" aria-label="Nome"></div><div class="f"><input name="telefone" value="{{ t.telefone or '' }}" placeholder="Telefone" aria-label="Telefone"></div><div class="f"><input name="pix" value="{{ t.pix or '' }}" placeholder="Chave PIX" aria-label="PIX"></div><button class="pri">Salvar</button></form>
+      <div class="acts" style="justify-content:flex-start">
+        <form method="post"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="id" value="{{ t.id }}"><input type="hidden" name="acao" value="ativo"><button>{{ 'Desativar' if t.ativo else 'Reativar' }}</button></form>
+        <form method="post" data-confirmar="Gerar link novo? O link atual deste técnico vai parar de funcionar."><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="id" value="{{ t.id }}"><input type="hidden" name="acao" value="novo_link"><button>Gerar link novo</button></form></div>
+    </details></td></tr>
+{% else %}<tr><td colspan="6" class="empty">Nenhum técnico cadastrado.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="note">Quem tiver o link consegue registrar indicações em nome do técnico. Se um link vazar, use "Gerar link novo".</p>
+{% endblock %}

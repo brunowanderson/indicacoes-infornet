@@ -1,0 +1,201 @@
+"""Cliente da API do SGP (TSMX), autenticação por Token + App.
+
+Somente leitura. Endpoints usados (configuráveis na tela de Configurações):
+  - consultacliente: POST /api/ura/consultacliente/  {app, token, cpfcnpj} -> {"contratos": [...]}
+  - titulos:         POST /api/ura/titulos/          {app, token, cpfcnpj} -> lista de títulos
+
+Os nomes dos campos variam entre versões do SGP, por isso a leitura é tolerante
+(procura vários nomes possíveis). A tela "Diagnóstico" mostra a resposta bruta
+para ajustar caso algo não seja reconhecido.
+"""
+import re
+from datetime import date, datetime
+
+import requests
+
+
+class SGPError(Exception):
+    pass
+
+
+def so_digitos(s):
+    return re.sub(r"\D", "", s or "")
+
+
+def fmt_cpf(d):
+    d = so_digitos(d)
+    if len(d) == 11:
+        return f"{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}"
+    if len(d) == 14:
+        return f"{d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:]}"
+    return d
+
+
+def _norm(k):
+    return re.sub(r"[^a-z0-9]", "", str(k).lower())
+
+
+def pick(d, *nomes, default=None):
+    """Pega o primeiro campo existente e não vazio, ignorando maiúsculas e _."""
+    if not isinstance(d, dict):
+        return default
+    idx = {_norm(k): v for k, v in d.items()}
+    for n in nomes:
+        v = idx.get(_norm(n))
+        if v not in (None, "", [], {}):
+            return v
+    return default
+
+
+def to_float(v):
+    if v is None:
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    s = str(v).strip().replace("R$", "").strip()
+    if "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def to_date(v):
+    if not v:
+        return None
+    s = str(v).strip()[:10]
+    for f in ("%Y-%m-%d", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(s, f).date()
+        except ValueError:
+            pass
+    return None
+
+
+def _primeira_lista(obj, chaves=()):
+    """Acha a lista de registros dentro da resposta, onde quer que esteja."""
+    if isinstance(obj, list):
+        return obj
+    if isinstance(obj, dict):
+        for k in chaves:
+            v = pick(obj, k)
+            if isinstance(v, list):
+                return v
+        for v in obj.values():
+            if isinstance(v, list) and (not v or isinstance(v[0], dict)):
+                return v
+        for v in obj.values():
+            if isinstance(v, dict):
+                r = _primeira_lista(v, chaves)
+                if r:
+                    return r
+    return []
+
+
+class SGP:
+    def __init__(self, url, app, token, ep_cliente="/api/ura/consultacliente/",
+                 ep_titulos="/api/ura/titulos/", formato="json", timeout=30):
+        if not (url and app and token):
+            raise SGPError("SGP não configurado. Preencha endereço, app e token em Configurações.")
+        self.url = url.rstrip("/")
+        self.app = app
+        self.token = token
+        self.ep_cliente = ep_cliente
+        self.ep_titulos = ep_titulos
+        self.formato = formato
+        self.timeout = timeout
+
+    def _post(self, ep, **params):
+        body = {"app": self.app, "token": self.token, **params}
+        url = self.url + ep
+        try:
+            if self.formato == "form":
+                r = requests.post(url, data=body, timeout=self.timeout)
+            else:
+                r = requests.post(url, json=body, timeout=self.timeout)
+        except requests.RequestException as e:
+            raise SGPError(f"Não consegui acessar {self.url}: {e.__class__.__name__}. "
+                           "Confira o endereço e se este servidor alcança o SGP (VPN/firewall).")
+        if r.status_code == 403:
+            raise SGPError("O SGP recusou o acesso: confira o token e o nome do app.")
+        if r.status_code == 404:
+            raise SGPError(f"Endereço não encontrado no SGP: {ep}. Confira o endpoint em Configurações.")
+        try:
+            data = r.json()
+        except ValueError:
+            raise SGPError(f"O SGP respondeu algo que não é JSON (HTTP {r.status_code}).")
+        if r.status_code >= 400:
+            msg = pick(data, "detail", "msg", "mensagem", default=f"HTTP {r.status_code}")
+            raise SGPError(f"O SGP respondeu com erro: {msg}")
+        return data
+
+    # ---- respostas brutas (para o Diagnóstico) ----
+    def bruto_cliente(self, cpf):
+        return self._post(self.ep_cliente, cpfcnpj=fmt_cpf(cpf))
+
+    def bruto_titulos(self, cpf):
+        return self._post(self.ep_titulos, cpfcnpj=fmt_cpf(cpf))
+
+    # ---- leitura interpretada ----
+    def contratos(self, cpf):
+        data = self.bruto_cliente(cpf)
+        out = []
+        for c in _primeira_lista(data, ("contratos",)):
+            st = pick(c, "contratoStatus", "status", "statusContrato")
+            st_txt = str(pick(c, "contratoStatusDisplay", "statusDisplay", "status_display", default=st) or "")
+            try:
+                st_num = int(st)
+            except (TypeError, ValueError):
+                low = st_txt.lower()
+                st_num = 1 if "ativ" in low and "inativ" not in low else (4 if "suspen" in low else 2)
+            out.append({
+                "id": str(pick(c, "contratoId", "contrato", "id", default="")),
+                "status": st_num,            # 1=Ativo, 2=Inativo, 4=Suspenso
+                "status_txt": st_txt,
+                "nome": pick(c, "razaoSocial", "nome", "cliente", default=""),
+            })
+        return out
+
+    def situacao(self, cpf):
+        """'novo', 'ex' (só contratos inativos/cancelados) ou 'ativo' (ativo ou suspenso)."""
+        cs = self.contratos(cpf)
+        if not cs:
+            return "novo", cs
+        if any(c["status"] in (1, 4) for c in cs):
+            return "ativo", cs
+        return "ex", cs
+
+    def titulos(self, cpf):
+        data = self.bruto_titulos(cpf)
+        out = []
+        for t in _primeira_lista(data, ("titulos", "faturas", "links")):
+            st_txt = str(pick(t, "statusDisplay", "status_display", "situacao", "status", default="")).lower()
+            dpag = to_date(pick(t, "dataPagamento", "data_pagamento", "pagamento", "dataBaixa",
+                                "data_baixa", "pagoEm", "dataCredito"))
+            pago = bool(dpag) or any(w in st_txt for w in ("pago", "quitado", "baixado", "liquidado"))
+            if any(w in st_txt for w in ("aberto", "cancelad", "vencido")) and not dpag:
+                pago = False
+            out.append({
+                "id": str(pick(t, "id", "titulo", "tituloId", "nossoNumero", default="")),
+                "contrato": str(pick(t, "contrato", "contratoId", "clienteContrato", default="")),
+                "vencimento": to_date(pick(t, "vencimento", "dataVencimento", "data_vencimento",
+                                           "vencimentoOriginal")),
+                "valor": to_float(pick(t, "valorOriginal", "valor_original", "valor", "valorTitulo")),
+                "pago": pago,
+                "data_pagamento": dpag,
+            })
+        return out
+
+    def primeira_mensalidade(self, cpf, contrato_id=None, desde=None):
+        """Primeira fatura do contrato (por vencimento). Ignora títulos antigos de ex-cliente."""
+        ts = self.titulos(cpf)
+        if contrato_id:
+            do_contrato = [t for t in ts if t["contrato"] == str(contrato_id)]
+            if do_contrato or any(t["contrato"] for t in ts):
+                ts = do_contrato
+        if desde:
+            ts = [t for t in ts if t["vencimento"] and t["vencimento"] >= desde]
+        ts = [t for t in ts if t["vencimento"]]
+        ts.sort(key=lambda t: t["vencimento"])
+        return ts[0] if ts else None

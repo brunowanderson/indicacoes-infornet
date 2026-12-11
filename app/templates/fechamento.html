@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block titulo %}Fechamento{% endblock %}
+{% block corpo %}
+<div class="head"><div><h1>Fechamento de {{ mes }}</h1><p>Comissões liberadas até hoje, para pagar junto com o salário.</p></div></div>
+<div class="tot"><span>Total a pagar neste fechamento</span><b>{{ total|brl }}</b></div>
+<div class="pay">
+{% for gp in grupos %}<div class="pr"><div><h3>{{ gp.nome }}</h3><span class="note">PIX: {{ gp.pix or 'não cadastrado' }}</span></div><div class="v">{{ gp.total|brl }}</div>
+  <ul>{% for i in gp.itens %}<li><span>{{ i.cliente }} · fatura {{ i.valor_fatura|brl }}{% if i.retorno %} · retorno{% endif %}{% if i.cancelou %} · cancelou depois, comissão mantida{% endif %}</span><span class="num">{{ i.comissao|brl }}</span></li>{% endfor %}</ul>
+  <div class="bt">{% if gp.pix %}<button type="button" data-copiar="{{ gp.pix }}">Copiar chave PIX</button>{% endif %}
+  <form method="post" action="{{ url_for('pagar', tid=gp.id) }}" data-confirmar="Confirmar o pagamento de {{ gp.total|brl }} para {{ gp.nome }}?"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="pri">Marcar como pago</button></form></div></div>
+{% else %}<div class="card empty">Nada a pagar neste fechamento.</div>{% endfor %}
+</div>
+<h2 style="font-size:22px;margin:28px 0 10px">Pagamentos anteriores</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Mês</th><th>Técnico</th><th class="num">Indicações</th><th class="num">Valor pago</th></tr></thead><tbody>
+{% for h in hist %}<tr><td>{{ h.mes_pago }}</td><td>{{ h.nome }}</td><td class="num">{{ h.q }}</td><td class="num">{{ h.v|brl }}</td></tr>
+{% else %}<tr><td colspan="4" class="empty">Nenhum pagamento registrado ainda.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block titulo %}Diagnóstico{% endblock %}
+{% block corpo %}
+<div class="head"><div><h1>Diagnóstico do SGP</h1><p>Mostra o que o SGP responde para um CPF e como o sistema entendeu. Use para conferir se as etapas estão certas.</p></div></div>
+<form class="tools" method="get"><input class="grow" name="cpf" value="{{ cpf|cpf if cpf }}" placeholder="CPF ou CNPJ" aria-label="CPF"><button class="pri">Consultar</button></form>
+{% if res.erro %}<div class="flash erro">{{ res.erro }}</div>{% endif %}
+{% if res.interpretado %}<h2 style="font-size:22px;margin:16px 0 8px">Como o sistema entendeu</h2><pre>{{ res.interpretado }}</pre>{% endif %}
+{% for k in ('consultacliente','titulos') %}{% if res[k] %}<details style="margin-top:14px"><summary>Resposta bruta: {{ k }}</summary><pre>{{ res[k] }}</pre></details>{% endif %}{% endfor %}
+<p class="note">A resposta tem dados pessoais do cliente. Se for mandar para alguém, apague nome, telefone e endereço antes.</p>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% block titulo %}Editar indicação{% endblock %}
+{% block corpo %}
+<div class="head"><div><h1>{{ i.cliente or 'Indicação' }}</h1><p>{{ i.cpf|cpf }} · registrada em {{ i.criado_em|dmy }} por {{ i.tec }}</p></div></div>
+<div class="grid2">
+<form class="card" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf() }}">
+  <h2>Ajuste manual</h2><p class="sub">Use quando precisar corrigir algo que o SGP não mostrou certo.</p>
+  <div class="row2">
+    <div class="f"><label for="cliente">Cliente</label><input id="cliente" name="cliente" value="{{ i.cliente or '' }}"></div>
+    <div class="f"><label for="tecnico_id">Técnico</label><select id="tecnico_id" name="tecnico_id">{% for t in tecs %}<option value="{{ t.id }}" {{ 'selected' if t.id==i.tecnico_id }}>{{ t.nome }}</option>{% endfor %}</select></div>
+    <div class="f"><label for="telefone">Telefone</label><input id="telefone" name="telefone" value="{{ i.telefone or '' }}"></div>
+    <div class="f"><label for="endereco">Endereço</label><input id="endereco" name="endereco" value="{{ i.endereco or '' }}"></div>
+    <div class="f"><label for="status">Etapa</label><select id="status" name="status">{% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if i.status==k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="f"><label for="contrato_id">Contrato no SGP</label><input id="contrato_id" name="contrato_id" value="{{ i.contrato_id or '' }}"></div>
+    <div class="f"><label for="valor_fatura">Valor da 1ª fatura (R$)</label><input id="valor_fatura" name="valor_fatura" inputmode="decimal" value="{{ '%.2f'|format(i.valor_fatura) if i.valor_fatura else '' }}"></div>
+    <div class="f"><label for="comissao">Comissão (R$)</label><input id="comissao" name="comissao" inputmode="decimal" value="{{ '%.2f'|format(i.comissao) if i.comissao else '' }}"><span class="hint">Em branco: calcula pelo percentual.</span></div>
+  </div>
+  <label class="chk"><input type="checkbox" name="retorno" {{ 'checked' if i.retorno }}> Ex-cliente (retorno)</label>
+  <label class="chk"><input type="checkbox" name="cancelou" {{ 'checked' if i.cancelou }}> Cliente cancelou depois</label>
+  <div class="f"><label for="obs">Observação</label><textarea id="obs" name="obs">{{ i.obs or '' }}</textarea></div>
+  <div class="acts"><a class="btn" href="{{ url_for('indicacoes') }}">Voltar</a><button class="pri">Salvar</button></div>
+</form>
+<div class="card"><h2>Situação no SGP</h2>
+  <ul class="rules">
+    <li>Etapa: <b>{{ STATUS[i.status] }}</b></li>
+    <li>Última consulta: {{ i.ultimo_sync|dthr if i.ultimo_sync else 'ainda não consultado' }}</li>
+    {% if i.erro_sync %}<li style="color:var(--red)">Erro: {{ i.erro_sync }}</li>{% endif %}
+    {% if i.contratos_antigos %}<li>Contratos antigos ignorados: {{ i.contratos_antigos }}</li>{% endif %}
+    {% if i.liberada_em %}<li>Liberada em {{ i.liberada_em|dmy }}</li>{% endif %}
+    {% if i.paga_em %}<li>Paga em {{ i.paga_em|dmy }} ({{ i.mes_pago }})</li>{% endif %}
+  </ul>
+  <p><a href="{{ url_for('diagnostico', cpf=i.cpf) }}">Ver a resposta do SGP para este CPF</a></p>
+  <form method="post" data-confirmar="Excluir esta indicação? Não dá para desfazer."><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="acao" value="excluir"><button class="perigo">Excluir indicação</button></form>
+</div></div>
+{% endblock %}

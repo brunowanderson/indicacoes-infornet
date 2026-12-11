@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block titulo %}Minhas indicações{% endblock %}
+{% block topo %}<header class="top"><div class="wrap" style="padding-bottom:18px"><span class="brand"><span>InforNet <small>· Indicações de {{ t.nome }}</small></span></span></div></header>{% endblock %}
+{% block corpo %}
+<div class="kpis">
+  <div class="kpi hot"><b>{{ soma.liberada|brl }}</b><span>a receber no próximo fechamento</span></div>
+  <div class="kpi"><b>{{ soma.paga|brl }}</b><span>já recebido</span></div>
+</div>
+<div class="grid2">
+<form class="card" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf() }}">
+  <h2>Nova indicação</h2><p class="sub">Você recebe {{ pct }}% da 1ª mensalidade quando o cliente paga.</p>
+  <div class="f"><label for="cpf">CPF ou CNPJ do cliente</label><div class="inl"><input id="cpf" name="cpf" inputmode="numeric" placeholder="000.000.000-00" value="{{ f.get('cpf','') }}" required><button type="button" id="chk">Verificar</button></div></div>
+  <div class="sgp" id="sgpRes" role="status"></div>
+  <div class="f"><label for="cliente">Nome do cliente</label><input id="cliente" name="cliente" value="{{ f.get('cliente','') }}" required></div>
+  <div class="f"><label for="telefone">Telefone do cliente</label><input id="telefone" name="telefone" inputmode="tel" value="{{ f.get('telefone','') }}" required></div>
+  <div class="f"><label for="endereco">Endereço / bairro</label><input id="endereco" name="endereco" value="{{ f.get('endereco','') }}"></div>
+  <div class="acts"><button class="pri">Registrar indicação</button></div>
+</form>
+<div class="card"><h2>Minhas indicações</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Cliente</th><th>Etapa</th><th class="num">Comissão</th></tr></thead><tbody>
+  {% for i in rows %}<tr><td>{{ i.criado_em|dmy }}</td><td>{{ i.cliente }}{% if i.retorno %}<span class="tag">Retorno</span>{% endif %}</td><td><span class="pill s-{{ i.status }}">{{ STATUS[i.status] }}</span>{% if i.mes_pago %}<br><small>paga em {{ i.mes_pago }}</small>{% endif %}</td><td class="num">{{ i.comissao|brl if i.comissao is not none else '—' }}</td></tr>
+  {% else %}<tr><td colspan="4" class="empty">Nenhuma indicação ainda.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+</div>
+{% endblock %}
+{% block js %}<script>ligarVerificacao({{ url_for('portal_verificar', codigo=t.codigo)|tojson }})</script>{% endblock %}

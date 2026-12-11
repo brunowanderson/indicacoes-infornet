@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block titulo %}Indicações{% endblock %} · InforNet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% block topo %}
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="{{ url_for('painel') }}">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="#fff" opacity=".18"/><path d="M8 20a12 12 0 0 1 18 0M11.5 23.5a7 7 0 0 1 11 0" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="17" cy="26.5" r="2.2" fill="#fff"/></svg>
+      <span>InforNet <small>· Controle de indicações</small></span>
+    </a>
+    {% if usuario %}<span class="quem">{{ usuario }} · <a href="{{ url_for('conta') }}">Conta</a> · <a href="{{ url_for('sair') }}">Sair</a></span>{% endif %}
+    <nav>
+      {% set ep = request.endpoint %}
+      <a href="{{ url_for('painel') }}" class="{{ 'on' if ep=='painel' }}">Painel</a>
+      <a href="{{ url_for('indicacoes') }}" class="{{ 'on' if ep in ('indicacoes','nova','editar') }}">Indicações</a>
+      <a href="{{ url_for('fechamento') }}" class="{{ 'on' if ep=='fechamento' }}">Fechamento do mês</a>
+      <a href="{{ url_for('tecnicos') }}" class="{{ 'on' if ep=='tecnicos' }}">Técnicos</a>
+      <a href="{{ url_for('config') }}" class="{{ 'on' if ep in ('config','diagnostico') }}">Configurações</a>
+    </nav>
+  </div>
+</header>
+{% endblock %}
+<main class="wrap">
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}" role="status">{{ msg }}</div>{% endfor %}
+  {% block corpo %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block js %}{% endblock %}
+</body>
+</html>

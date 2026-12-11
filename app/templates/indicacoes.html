@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block titulo %}Indicações{% endblock %}
+{% block corpo %}
+<div class="head"><div><h1>Indicações</h1><p>Cada indicação avança sozinha conforme o SGP: instalação, 1ª mensalidade paga, comissão liberada.</p></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+  <form method="post" action="{{ url_for('sincronizar_agora') }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="voltar" value="{{ request.full_path }}"><button>Sincronizar com SGP</button></form>
+  <a class="btn pri" href="{{ url_for('nova') }}">Nova indicação</a></div></div>
+<form class="tools" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Buscar cliente, CPF ou técnico" aria-label="Buscar">
+  <select name="tec" aria-label="Técnico" onchange="this.form.submit()"><option value="">Todos os técnicos</option>{% for t in tecs %}<option value="{{ t.id }}" {{ 'selected' if ft==t.id|string }}>{{ t.nome }}</option>{% endfor %}</select>
+  <select name="st" aria-label="Etapa" onchange="this.form.submit()"><option value="">Todas as etapas</option>{% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if fs==k }}>{{ v }}</option>{% endfor %}</select>
+  <button>Filtrar</button></form>
+{% if ult %}<p class="note">Última consulta ao SGP: {{ ult.quando|dthr }} — {{ ult.resumo }}</p>{% endif %}
+<div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Cliente</th><th>Técnico</th><th>Contrato</th><th class="num">Comissão</th><th>Etapa</th><th></th></tr></thead><tbody>
+{% for i in rows %}<tr>
+  <td>{{ i.criado_em|dmy }}</td>
+  <td><b>{{ i.cliente or 'Sem nome' }}</b>{% if i.retorno %}<span class="tag">Retorno</span>{% endif %}{% if i.cancelou %}<span class="tag c">Cancelou depois</span>{% endif %}{% if i.erro_sync %}<span class="tag e" title="{{ i.erro_sync }}">Erro no SGP</span>{% endif %}<br><small>{{ i.cpf|cpf }}{% if i.origem=='tecnico' %} · registrada pelo técnico{% endif %}</small></td>
+  <td>{{ i.tec }}</td>
+  <td>{{ i.contrato_id or '—' }}</td>
+  <td class="num">{{ i.comissao|brl if i.comissao is not none else '—' }}{% if i.valor_fatura %}<br><small>fatura {{ i.valor_fatura|brl }}</small>{% endif %}</td>
+  <td><span class="pill s-{{ i.status }}">{{ STATUS[i.status] }}</span>{% if i.mes_pago %}<br><small>paga em {{ i.mes_pago }}</small>{% endif %}</td>
+  <td><a href="{{ url_for('editar', iid=i.id) }}">Editar</a></td></tr>
+{% else %}<tr><td colspan="7" class="empty">Nenhuma indicação {{ 'com esse filtro' if q or ft or fs else 'ainda' }}.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}
