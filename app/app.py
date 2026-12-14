@@ -66,7 +66,8 @@ CREATE TABLE IF NOT EXISTS indicacoes (
   retorno INTEGER DEFAULT 0, contratos_antigos TEXT DEFAULT '',
   contrato_id TEXT, valor_fatura REAL, comissao REAL,
   liberada_em TEXT, paga_em TEXT, mes_pago TEXT, cancelou INTEGER DEFAULT 0,
-  obs TEXT, origem TEXT DEFAULT 'admin', ultimo_sync TEXT, erro_sync TEXT);
+  obs TEXT, origem TEXT DEFAULT 'admin', ultimo_sync TEXT, erro_sync TEXT,
+  manual INTEGER DEFAULT 0, ref_data TEXT);
 CREATE TABLE IF NOT EXISTS log_sync (id INTEGER PRIMARY KEY, quando TEXT, ok INTEGER, resumo TEXT);
 """
 
@@ -102,6 +103,10 @@ def _fechar(_):
 def init_db():
     c = conectar()
     c.executescript(SCHEMA)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(indicacoes)")}
+    for col, tipo in (("manual", "INTEGER DEFAULT 0"), ("ref_data", "TEXT")):
+        if col not in cols:
+            c.execute(f"ALTER TABLE indicacoes ADD COLUMN {col} {tipo}")
     for k, v in DEFAULTS.items():
         c.execute("INSERT OR IGNORE INTO config(k, v) VALUES (?, ?)", (k, v))
     c.commit()
@@ -327,8 +332,11 @@ def painel():
 
 
 # ---------------- verificação de CPF ----------------
-def verificar_cpf(cpf):
-    """Retorna dict {ok, tipo, msg, contratos} — tipo: novo | ex | ativo | duplicado | invalido | erro."""
+def verificar_cpf(cpf, tardio=False):
+    """Retorna dict {ok, tipo, msg, contratos} — tipo: novo | ex | ativo | tardio | duplicado | invalido | erro.
+
+    tardio=True (só administrador): o cliente já foi cadastrado no SGP antes da indicação ser registrada;
+    nesse caso um cliente ativo é aceito e o contrato ativo passa a ser o da indicação."""
     d = so_digitos(cpf)
     if len(d) not in (11, 14):
         return {"ok": False, "tipo": "invalido", "msg": "Digite um CPF (11 números) ou CNPJ (14 números)."}
@@ -343,7 +351,13 @@ def verificar_cpf(cpf):
     except SGPError as e:
         return {"ok": False, "tipo": "erro", "msg": f"Não foi possível consultar o SGP agora. {e}"}
     if tipo == "ativo":
-        return {"ok": False, "tipo": "ativo", "msg": "Já é cliente ativo no SGP. Não conta como indicação.", "contratos": cs}
+        if tardio:
+            return {"ok": True, "tipo": "tardio", "contratos": cs, "nome": cs[0]["nome"],
+                    "msg": "Cliente ativo no SGP. Será registrado como indicação manual, e o contrato ativo "
+                           "será considerado o da indicação."}
+        return {"ok": False, "tipo": "ativo", "contratos": cs,
+                "msg": "Já é cliente ativo no SGP. Se a secretária já fez o cadastro, marque a opção "
+                       "“Cliente já foi cadastrado no SGP”."}
     if tipo == "ex":
         if conf.get("ex_conta") != "1":
             return {"ok": False, "tipo": "ex", "msg": "Ex-cliente no SGP. Pela regra atual, não conta como indicação.", "contratos": cs}
@@ -352,17 +366,31 @@ def verificar_cpf(cpf):
     return {"ok": True, "tipo": "novo", "msg": "Não encontrado no SGP. Cliente novo, pode registrar.", "contratos": []}
 
 
-def registrar(tecnico_id, cliente, cpf, telefone, endereco, origem, forcar=False):
-    v = verificar_cpf(cpf)
+def registrar(tecnico_id, cliente, cpf, telefone, endereco, origem, forcar=False,
+              tardio=False, ref_data=None, obs=None):
+    obs = (obs or "").strip()
+    if tardio and not obs:
+        return {"ok": False, "tipo": "invalido", "msg": "Escreva uma observação para a indicação manual."}
+    v = verificar_cpf(cpf, tardio=tardio)
     if not v["ok"] and not (forcar and v["tipo"] == "erro"):
         return v
-    antigos = ",".join(c["id"] for c in v.get("contratos", []))
+    cs = v.get("contratos", [])
+    if tardio:
+        # só os contratos encerrados são "antigos"; o ativo é o da indicação
+        antigos = ",".join(c["id"] for c in cs if c["status"] not in (1, 4))
+        retorno = 1 if any(c["status"] not in (1, 4) for c in cs) else 0
+    else:
+        antigos = ",".join(c["id"] for c in cs)
+        retorno = 1 if v["tipo"] == "ex" else 0
+    if v["tipo"] == "erro":
+        obs = (obs + " " if obs else "") + "Registrada sem consulta ao SGP (SGP indisponível)."
+    ref = ref_data if (tardio and ref_data) else hoje().isoformat()
     db().execute("""INSERT INTO indicacoes(tecnico_id, cliente, cpf, telefone, endereco, criado_em, status,
-                    retorno, contratos_antigos, origem, obs)
-                    VALUES (?,?,?,?,?,?, 'indicado', ?,?,?,?)""",
+                    retorno, contratos_antigos, origem, obs, manual, ref_data)
+                    VALUES (?,?,?,?,?,?, 'indicado', ?,?,?,?,?,?)""",
                  (tecnico_id, cliente.strip() or v.get("nome") or "", so_digitos(cpf), telefone.strip(),
-                  endereco.strip(), hoje().isoformat(), 1 if v["tipo"] == "ex" else 0, antigos, origem,
-                  "Registrada sem consulta ao SGP (SGP indisponível)." if v["tipo"] == "erro" else None))
+                  endereco.strip(), hoje().isoformat(), retorno, antigos, origem, obs or None,
+                  1 if tardio else 0, ref))
     db().commit()
     return {"ok": True, "tipo": v["tipo"], "msg": v["msg"]}
 
@@ -370,7 +398,7 @@ def registrar(tecnico_id, cliente, cpf, telefone, endereco, origem, forcar=False
 @app.route("/api/verificar-cpf")
 @login_req
 def api_verificar():
-    v = verificar_cpf(request.args.get("cpf", ""))
+    v = verificar_cpf(request.args.get("cpf", ""), tardio=request.args.get("tardio") == "1")
     v.pop("contratos", None)
     return jsonify(v)
 
@@ -406,13 +434,20 @@ def nova():
         if not f.get("tecnico_id"):
             flash("Escolha o técnico.", "erro")
         else:
+            tardio = f.get("tardio") == "1"
+            data_sgp = f.get("data_sgp", "").strip()
+            try:
+                data_sgp = date.fromisoformat(data_sgp).isoformat() if data_sgp else None
+            except ValueError:
+                data_sgp = None
             r = registrar(int(f["tecnico_id"]), f.get("cliente", ""), f.get("cpf", ""), f.get("telefone", ""),
-                          f.get("endereco", ""), "admin", forcar=f.get("forcar") == "1")
+                          f.get("endereco", ""), "admin", forcar=f.get("forcar") == "1",
+                          tardio=tardio, ref_data=data_sgp, obs=f.get("obs", ""))
             if r["ok"]:
                 flash("Indicação registrada. " + r["msg"], "ok")
                 return redirect(url_for("indicacoes"))
             flash(r["msg"], "erro")
-    return render_template("nova.html", tecs=tecs, f=request.form)
+    return render_template("nova.html", tecs=tecs, f=request.form, hoje=hoje().isoformat())
 
 
 @app.route("/indicacoes/<int:iid>", methods=["GET", "POST"])
@@ -444,17 +479,24 @@ def editar(iid):
             return redirect(url_for("editar", iid=iid))
         c.execute("""UPDATE indicacoes SET cliente=?, telefone=?, endereco=?, tecnico_id=?, status=?,
                      contrato_id=?, valor_fatura=?, comissao=?, liberada_em=?, paga_em=?, mes_pago=?, obs=?,
-                     retorno=?, cancelou=? WHERE id=?""",
+                     retorno=?, cancelou=?, ref_data=? WHERE id=?""",
                   (f.get("cliente", "").strip(), f.get("telefone", "").strip(), f.get("endereco", "").strip(),
                    int(f.get("tecnico_id") or i["tecnico_id"]), st, f.get("contrato_id", "").strip() or None,
                    valor, com, lib if st in ("liberada", "paga") else None, paga_em, mes,
                    f.get("obs", "").strip() or None, 1 if f.get("retorno") else 0,
-                   1 if f.get("cancelou") else 0, iid))
+                   1 if f.get("cancelou") else 0, _data(f.get("ref_data")) or i["ref_data"], iid))
         c.commit()
         flash("Indicação atualizada.", "ok")
         return redirect(url_for("indicacoes"))
     tecs = c.execute("SELECT id, nome FROM tecnicos ORDER BY nome").fetchall()
     return render_template("editar.html", i=i, tecs=tecs)
+
+
+def _data(s):
+    try:
+        return date.fromisoformat((s or "").strip()).isoformat()
+    except ValueError:
+        return None
 
 
 def _num(s):
@@ -500,7 +542,7 @@ def sincronizar():
                                   "cliente=COALESCE(NULLIF(cliente,''), ?) WHERE id=?",
                                   (contrato, novos[0]["nome"], i["id"]))
                 if st == "ativo":
-                    desde = datetime.strptime(i["criado_em"], "%Y-%m-%d").date()
+                    desde = date.fromisoformat((i["ref_data"] or i["criado_em"])[:10])
                     t = s.primeira_mensalidade(i["cpf"], contrato, desde=desde)
                     if t and t["pago"] and t["valor"]:
                         lib += 1

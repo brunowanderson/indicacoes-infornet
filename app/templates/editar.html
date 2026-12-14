@@ -15,6 +15,7 @@
     <div class="f"><label for="valor_fatura">Valor da 1ª fatura (R$)</label><input id="valor_fatura" name="valor_fatura" inputmode="decimal" value="{{ '%.2f'|format(i.valor_fatura) if i.valor_fatura else '' }}"></div>
     <div class="f"><label for="comissao">Comissão (R$)</label><input id="comissao" name="comissao" inputmode="decimal" value="{{ '%.2f'|format(i.comissao) if i.comissao else '' }}"><span class="hint">Em branco: calcula pelo percentual.</span></div>
   </div>
+  <div class="f"><label for="ref_data">Considerar faturas a partir de</label><input id="ref_data" name="ref_data" type="date" value="{{ (i.ref_data or i.criado_em)[:10] }}"><span class="hint">A 1ª mensalidade é a primeira fatura com vencimento a partir desta data.</span></div>
   <label class="chk"><input type="checkbox" name="retorno" {{ 'checked' if i.retorno }}> Ex-cliente (retorno)</label>
   <label class="chk"><input type="checkbox" name="cancelou" {{ 'checked' if i.cancelou }}> Cliente cancelou depois</label>
   <div class="f"><label for="obs">Observação</label><textarea id="obs" name="obs">{{ i.obs or '' }}</textarea></div>
@@ -22,7 +23,7 @@
 </form>
 <div class="card"><h2>Situação no SGP</h2>
   <ul class="rules">
-    <li>Etapa: <b>{{ STATUS[i.status] }}</b></li>
+    <li>Etapa: <b>{{ STATUS[i.status] }}</b>{% if i.manual %} · registrada manualmente (cliente já estava no SGP){% endif %}</li>
     <li>Última consulta: {{ i.ultimo_sync|dthr if i.ultimo_sync else 'ainda não consultado' }}</li>
     {% if i.erro_sync %}<li style="color:var(--red)">Erro: {{ i.erro_sync }}</li>{% endif %}
     {% if i.contratos_antigos %}<li>Contratos antigos ignorados: {{ i.contratos_antigos }}</li>{% endif %}

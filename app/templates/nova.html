@@ -6,6 +6,11 @@
   <div class="f"><label for="tecnico_id">Técnico que indicou</label><select id="tecnico_id" name="tecnico_id" required><option value="">Escolha…</option>{% for t in tecs %}<option value="{{ t.id }}" {{ 'selected' if f.get('tecnico_id')==t.id|string }}>{{ t.nome }}</option>{% endfor %}</select></div>
   <div class="f"><label for="cpf">CPF ou CNPJ do cliente</label><div class="inl"><input id="cpf" name="cpf" inputmode="numeric" placeholder="000.000.000-00" value="{{ f.get('cpf','') }}" required><button type="button" id="chk">Consultar SGP</button></div></div>
   <div class="sgp" id="sgpRes" role="status"></div>
+  <label class="chk" style="align-items:flex-start"><input type="checkbox" id="tardio" name="tardio" value="1" {{ 'checked' if f.get('tardio') }} style="margin-top:3px"> <span>Cliente já foi cadastrado no SGP<br><small>Use quando a secretária já fez o cadastro e a indicação está sendo registrada depois.</small></span></label>
+  <div id="tardioBox" style="border-left:3px solid var(--b);padding-left:12px;margin-bottom:12px" {{ '' if f.get('tardio') else 'hidden' }}>
+    <div class="f"><label for="data_sgp">Data do cadastro no SGP</label><input id="data_sgp" name="data_sgp" type="date" value="{{ f.get('data_sgp') or hoje }}"><span class="hint">Faturas com vencimento antes dessa data são ignoradas.</span></div>
+    <div class="f"><label for="obs">Observação (obrigatória)</label><textarea id="obs" name="obs" placeholder="Ex.: documento enviado no grupo pelo técnico em 10/12">{{ f.get('obs','') }}</textarea></div>
+  </div>
   <div class="f"><label for="cliente">Nome do cliente</label><input id="cliente" name="cliente" value="{{ f.get('cliente','') }}" required></div>
   <div class="row2"><div class="f"><label for="telefone">Telefone</label><input id="telefone" name="telefone" inputmode="tel" value="{{ f.get('telefone','') }}"></div>
   <div class="f"><label for="endereco">Endereço / bairro</label><input id="endereco" name="endereco" value="{{ f.get('endereco','') }}"></div></div>
@@ -13,4 +18,9 @@
   <div class="acts"><a class="btn" href="{{ url_for('indicacoes') }}">Cancelar</a><button class="pri">Registrar</button></div>
 </form>
 {% endblock %}
-{% block js %}<script>ligarVerificacao({{ url_for('api_verificar')|tojson }})</script>{% endblock %}
+{% block js %}<script>{
+const tb=document.getElementById('tardio'),box=document.getElementById('tardioBox'),obs=document.getElementById('obs');
+ligarVerificacao({{ url_for('api_verificar')|tojson }},()=>tb.checked?'&tardio=1':'');
+tb.addEventListener('change',()=>{box.hidden=!tb.checked;obs.required=tb.checked;const c=document.getElementById('cpf');if(c.value.replace(/\D/g,'').length>=11)c.dispatchEvent(new Event('blur'))});
+obs.required=tb.checked;
+}</script>{% endblock %}
