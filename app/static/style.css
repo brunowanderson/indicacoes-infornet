@@ -100,3 +100,7 @@ pre{background:var(--pan);border-radius:10px;padding:12px;overflow:auto;font-siz
 details summary{cursor:pointer;font-weight:600;min-height:32px}
 .centro{min-height:80vh;display:grid;place-items:center;padding:24px}
 .centro .card{width:min(100%,420px)}
+
+.f input.auto{background:light-dark(#f1f8f3,#16261c);border-color:var(--g)}
+.sgp[hidden]{display:none!important}
+[hidden]{display:none!important}

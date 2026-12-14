@@ -93,6 +93,38 @@ def _primeira_lista(obj, chaves=()):
     return []
 
 
+def _texto(v):
+    if v is None:
+        return ""
+    if isinstance(v, (list, tuple)):
+        return ", ".join(t for t in (_texto(x) for x in v) if t)
+    if isinstance(v, dict):
+        num = pick(v, "numero", "telefone", "fone", "celular", "contato")
+        if num and not pick(v, "logradouro", "rua", "endereco"):
+            return _texto(num)
+        partes = [pick(v, "logradouro", "rua", "endereco", "end"), pick(v, "numero", "num"),
+                  pick(v, "complemento"), pick(v, "bairro"), pick(v, "cidade", "municipio")]
+        return " · ".join(str(x).strip() for x in partes if x not in (None, "") and str(x).strip())
+    return str(v).strip()
+
+
+def contato(*objs):
+    """Telefone e endereço do cliente, procurando nos nomes de campo mais comuns do SGP."""
+    tel = end = ""
+    for o in objs:
+        if not isinstance(o, dict):
+            continue
+        cli = pick(o, "cliente")
+        fontes = [o] + ([cli] if isinstance(cli, dict) else [])
+        for f in fontes:
+            tel = tel or _texto(pick(f, "celular", "telefoneCelular", "telefones", "telefone", "fone", "contatos"))
+            end = end or _texto(pick(f, "enderecoInstalacao", "endereco_instalacao", "endereco", "enderecos",
+                                     "logradouro"))
+            if not end and pick(f, "bairro"):
+                end = _texto(f)
+    return tel[:60], end[:160]
+
+
 class SGP:
     def __init__(self, url, app, token, ep_cliente="/api/ura/consultacliente/",
                  ep_titulos="/api/ura/titulos/", formato="json", timeout=30):
@@ -142,6 +174,7 @@ class SGP:
         data = self.bruto_cliente(cpf)
         out = []
         for c in _primeira_lista(data, ("contratos",)):
+            tel, end = contato(c, data)
             st = pick(c, "contratoStatus", "status", "statusContrato")
             st_txt = str(pick(c, "contratoStatusDisplay", "statusDisplay", "status_display", default=st) or "")
             try:
@@ -153,7 +186,9 @@ class SGP:
                 "id": str(pick(c, "contratoId", "contrato", "id", default="")),
                 "status": st_num,            # 1=Ativo, 2=Inativo, 4=Suspenso
                 "status_txt": st_txt,
-                "nome": pick(c, "razaoSocial", "nome", "cliente", default=""),
+                "nome": str(pick(c, "razaoSocial", "nome", "nomeCliente", default="") or ""),
+                "telefone": tel,
+                "endereco": end,
             })
         return out
 

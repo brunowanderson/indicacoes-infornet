@@ -418,7 +418,7 @@ def verificar_cpf(cpf, tardio=False):
         return {"ok": False, "tipo": "erro", "msg": f"Não foi possível consultar o SGP agora. {e}"}
     if tipo == "ativo":
         if tardio:
-            return {"ok": True, "tipo": "tardio", "contratos": cs, "nome": cs[0]["nome"],
+            return {"ok": True, "tipo": "tardio", "contratos": cs, **_dados(cs),
                     "msg": "Cliente ativo no SGP. Será registrado como indicação manual, e o contrato ativo "
                            "será considerado o da indicação."}
         return {"ok": False, "tipo": "ativo", "contratos": cs,
@@ -428,8 +428,16 @@ def verificar_cpf(cpf, tardio=False):
         if conf.get("ex_conta") != "1":
             return {"ok": False, "tipo": "ex", "msg": "Ex-cliente no SGP. Pela regra atual, não conta como indicação.", "contratos": cs}
         return {"ok": True, "tipo": "ex", "msg": "Ex-cliente no SGP. Conta como indicação de retorno.", "contratos": cs,
-                "nome": cs[0]["nome"]}
+                **_dados(cs)}
     return {"ok": True, "tipo": "novo", "msg": "Não encontrado no SGP. Cliente novo, pode registrar.", "contratos": []}
+
+
+def _dados(cs):
+    """Nome, telefone e endereço do cliente no SGP (do contrato ativo, se houver)."""
+    ordem = sorted(cs, key=lambda c: 0 if c["status"] in (1, 4) else 1)
+    def prim(k):
+        return next((c.get(k) for c in ordem if c.get(k)), "")
+    return {"nome": prim("nome"), "telefone": prim("telefone"), "endereco": prim("endereco")}
 
 
 def registrar(tecnico_id, cliente, cpf, telefone, endereco, origem, forcar=False,
@@ -454,8 +462,9 @@ def registrar(tecnico_id, cliente, cpf, telefone, endereco, origem, forcar=False
     db().execute("""INSERT INTO indicacoes(tecnico_id, cliente, cpf, telefone, endereco, criado_em, status,
                     retorno, contratos_antigos, origem, obs, manual, ref_data)
                     VALUES (?,?,?,?,?,?, 'indicado', ?,?,?,?,?,?)""",
-                 (tecnico_id, cliente.strip() or v.get("nome") or "", so_digitos(cpf), telefone.strip(),
-                  endereco.strip(), hoje().isoformat(), retorno, antigos, origem, obs or None,
+                 (tecnico_id, cliente.strip() or v.get("nome") or "", so_digitos(cpf),
+                  telefone.strip() or v.get("telefone") or "", endereco.strip() or v.get("endereco") or "",
+                  hoje().isoformat(), retorno, antigos, origem, obs or None,
                   1 if tardio else 0, ref))
     db().commit()
     return {"ok": True, "tipo": v["tipo"], "msg": v["msg"]}

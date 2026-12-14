@@ -11,6 +11,7 @@
     <div class="f"><label for="data_sgp">Data do cadastro no SGP</label><input id="data_sgp" name="data_sgp" type="date" value="{{ f.get('data_sgp') or hoje }}"><span class="hint">Faturas com vencimento antes dessa data são ignoradas.</span></div>
     <div class="f"><label for="obs">Observação (obrigatória)</label><textarea id="obs" name="obs" placeholder="Ex.: documento enviado no grupo pelo técnico em 10/12">{{ f.get('obs','') }}</textarea></div>
   </div>
+  <p class="sgp ok" id="autoNote" hidden style="margin:0 0 12px">Nome, telefone e endereço vieram do cadastro do SGP. Confira e corrija se precisar.</p>
   <div class="f"><label for="cliente">Nome do cliente</label><input id="cliente" name="cliente" value="{{ f.get('cliente','') }}" required></div>
   <div class="row2"><div class="f"><label for="telefone">Telefone</label><input id="telefone" name="telefone" inputmode="tel" value="{{ f.get('telefone','') }}"></div>
   <div class="f"><label for="endereco">Endereço / bairro</label><input id="endereco" name="endereco" value="{{ f.get('endereco','') }}"></div></div>
