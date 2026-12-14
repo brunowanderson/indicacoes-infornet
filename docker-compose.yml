@@ -1,0 +1,11 @@
+services:
+  indicacoes:
+    build: .
+    container_name: indicacoes
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - TZ=America/Araguaina
+    volumes:
+      - ./dados:/data

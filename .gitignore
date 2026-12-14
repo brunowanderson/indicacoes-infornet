@@ -1,0 +1,7 @@
+dados/
+app/data/
+__pycache__/
+*.pyc
+*.db
+.secret_key
+.env

@@ -1,0 +1,13 @@
+[Unit]
+Description=Controle de indicacoes InforNet
+After=network-online.target
+
+[Service]
+User=indicacoes
+WorkingDirectory=/opt/indicacoes/app
+Environment=DATA_DIR=/opt/indicacoes/dados
+ExecStart=/opt/indicacoes/venv/bin/gunicorn -w 1 --threads 4 -b 0.0.0.0:8080 app:app
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
