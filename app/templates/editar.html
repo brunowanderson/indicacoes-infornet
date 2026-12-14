@@ -7,17 +7,17 @@
   <h2>Ajuste manual</h2><p class="sub">Use quando precisar corrigir algo que o SGP não mostrou certo.</p>
   <div class="row2">
     <div class="f"><label for="cliente">Cliente</label><input id="cliente" name="cliente" value="{{ i.cliente or '' }}"></div>
-    <div class="f"><label for="tecnico_id">Técnico</label><select id="tecnico_id" name="tecnico_id">{% for t in tecs %}<option value="{{ t.id }}" {{ 'selected' if t.id==i.tecnico_id }}>{{ t.nome }}</option>{% endfor %}</select></div>
+    {% if is_admin %}    <div class="f"><label for="tecnico_id">Técnico</label><select id="tecnico_id" name="tecnico_id">{% for t in tecs %}<option value="{{ t.id }}" {{ 'selected' if t.id==i.tecnico_id }}>{{ t.nome }}</option>{% endfor %}</select></div>{% endif %}
     <div class="f"><label for="telefone">Telefone</label><input id="telefone" name="telefone" value="{{ i.telefone or '' }}"></div>
     <div class="f"><label for="endereco">Endereço</label><input id="endereco" name="endereco" value="{{ i.endereco or '' }}"></div>
-    <div class="f"><label for="status">Etapa</label><select id="status" name="status">{% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if i.status==k }}>{{ v }}</option>{% endfor %}</select></div>
+    {% if is_admin %}    <div class="f"><label for="status">Etapa</label><select id="status" name="status">{% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if i.status==k }}>{{ v }}</option>{% endfor %}</select></div>
     <div class="f"><label for="contrato_id">Contrato no SGP</label><input id="contrato_id" name="contrato_id" value="{{ i.contrato_id or '' }}"></div>
     <div class="f"><label for="valor_fatura">Valor da 1ª fatura (R$)</label><input id="valor_fatura" name="valor_fatura" inputmode="decimal" value="{{ '%.2f'|format(i.valor_fatura) if i.valor_fatura else '' }}"></div>
-    <div class="f"><label for="comissao">Comissão (R$)</label><input id="comissao" name="comissao" inputmode="decimal" value="{{ '%.2f'|format(i.comissao) if i.comissao else '' }}"><span class="hint">Em branco: calcula pelo percentual.</span></div>
+    <div class="f"><label for="comissao">Comissão (R$)</label><input id="comissao" name="comissao" inputmode="decimal" value="{{ '%.2f'|format(i.comissao) if i.comissao else '' }}"><span class="hint">Em branco: calcula pelo percentual.</span></div>{% endif %}
   </div>
-  <div class="f"><label for="ref_data">Considerar faturas a partir de</label><input id="ref_data" name="ref_data" type="date" value="{{ (i.ref_data or i.criado_em)[:10] }}"><span class="hint">A 1ª mensalidade é a primeira fatura com vencimento a partir desta data.</span></div>
+  {% if is_admin %}  <div class="f"><label for="ref_data">Considerar faturas a partir de</label><input id="ref_data" name="ref_data" type="date" value="{{ (i.ref_data or i.criado_em)[:10] }}"><span class="hint">A 1ª mensalidade é a primeira fatura com vencimento a partir desta data.</span></div>
   <label class="chk"><input type="checkbox" name="retorno" {{ 'checked' if i.retorno }}> Ex-cliente (retorno)</label>
-  <label class="chk"><input type="checkbox" name="cancelou" {{ 'checked' if i.cancelou }}> Cliente cancelou depois</label>
+  <label class="chk"><input type="checkbox" name="cancelou" {{ 'checked' if i.cancelou }}> Cliente cancelou depois</label>{% endif %}
   <div class="f"><label for="obs">Observação</label><textarea id="obs" name="obs">{{ i.obs or '' }}</textarea></div>
   <div class="acts"><a class="btn" href="{{ url_for('indicacoes') }}">Voltar</a><button class="pri">Salvar</button></div>
 </form>
@@ -30,7 +30,7 @@
     {% if i.liberada_em %}<li>Liberada em {{ i.liberada_em|dmy }}</li>{% endif %}
     {% if i.paga_em %}<li>Paga em {{ i.paga_em|dmy }} ({{ i.mes_pago }})</li>{% endif %}
   </ul>
-  <p><a href="{{ url_for('diagnostico', cpf=i.cpf) }}">Ver a resposta do SGP para este CPF</a></p>
-  <form method="post" data-confirmar="Excluir esta indicação? Não dá para desfazer."><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="acao" value="excluir"><button class="perigo">Excluir indicação</button></form>
+  {% if is_admin %}<p><a href="{{ url_for('diagnostico', cpf=i.cpf) }}">Ver a resposta do SGP para este CPF</a></p>{% endif %}
+  {% if is_admin %}<form method="post" data-confirmar="Excluir esta indicação? Não dá para desfazer."><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="acao" value="excluir"><button class="perigo">Excluir indicação</button></form>{% endif %}
 </div></div>
 {% endblock %}

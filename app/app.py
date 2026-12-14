@@ -48,6 +48,7 @@ STATUS = {
     "liberada": "Comissão liberada",
     "paga": "Comissão paga",
 }
+PERFIS = {"admin": "Administrador", "sec": "Secretária"}
 MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
 MESES_LONGOS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
                 "setembro", "outubro", "novembro", "dezembro"]
@@ -55,7 +56,8 @@ MESES_LONGOS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "jul
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS usuarios (
-  id INTEGER PRIMARY KEY, nome TEXT, login TEXT UNIQUE NOT NULL, senha_hash TEXT NOT NULL);
+  id INTEGER PRIMARY KEY, nome TEXT, login TEXT UNIQUE NOT NULL, senha_hash TEXT NOT NULL,
+  perfil TEXT NOT NULL DEFAULT 'admin', ativo INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS tecnicos (
   id INTEGER PRIMARY KEY, nome TEXT NOT NULL, telefone TEXT, pix TEXT,
   codigo TEXT UNIQUE NOT NULL, ativo INTEGER DEFAULT 1);
@@ -103,6 +105,10 @@ def _fechar(_):
 def init_db():
     c = conectar()
     c.executescript(SCHEMA)
+    ucols = {r[1] for r in c.execute("PRAGMA table_info(usuarios)")}
+    for col, tipo in (("perfil", "TEXT NOT NULL DEFAULT 'admin'"), ("ativo", "INTEGER NOT NULL DEFAULT 1")):
+        if col not in ucols:
+            c.execute(f"ALTER TABLE usuarios ADD COLUMN {col} {tipo}")
     cols = {r[1] for r in c.execute("PRAGMA table_info(indicacoes)")}
     for col, tipo in (("manual", "INTEGER DEFAULT 0"), ("ref_data", "TEXT")):
         if col not in cols:
@@ -180,7 +186,8 @@ def _cpf(s):
 
 @app.context_processor
 def _ctx():
-    return {"STATUS": STATUS, "csrf": csrf_token, "usuario": session.get("nome")}
+    return {"STATUS": STATUS, "csrf": csrf_token, "usuario": session.get("nome"), "PERFIS": PERFIS,
+            "is_admin": g.get("perfil") == "admin"}
 
 
 # ---------------- segurança ----------------
@@ -205,6 +212,25 @@ def login_req(f):
             if not db().execute("SELECT 1 FROM usuarios").fetchone():
                 return redirect(url_for("setup"))
             return redirect(url_for("login", next=request.path))
+        u = db().execute("SELECT perfil, ativo FROM usuarios WHERE id=?", (session["uid"],)).fetchone()
+        if not u or not u["ativo"]:
+            session.clear()
+            flash("Seu acesso foi desativado. Fale com o administrador.", "erro")
+            return redirect(url_for("login"))
+        g.perfil = u["perfil"]
+        return f(*a, **k)
+    return w
+
+
+def admin_req(f):
+    @wraps(f)
+    @login_req
+    def w(*a, **k):
+        if g.perfil != "admin":
+            if request.method == "POST" and request.path.startswith("/config/testar"):
+                return jsonify({"ok": False, "msg": "Somente administradores."}), 403
+            flash("Essa área é só para administradores.", "erro")
+            return redirect(url_for("painel"))
         return f(*a, **k)
     return w
 
@@ -234,7 +260,7 @@ def setup():
         elif s1 != s2:
             flash("As senhas não conferem.", "erro")
         else:
-            db().execute("INSERT INTO usuarios(nome, login, senha_hash) VALUES (?,?,?)",
+            db().execute("INSERT INTO usuarios(nome, login, senha_hash, perfil) VALUES (?,?,?, 'admin')",
                          (nome, login_.lower(), generate_password_hash(s1)))
             db().commit()
             flash("Administrador criado. Entre com seu usuário e senha.", "ok")
@@ -250,7 +276,7 @@ def login():
             return render_template("login.html"), 429
         u = db().execute("SELECT * FROM usuarios WHERE login=?",
                          (request.form.get("login", "").strip().lower(),)).fetchone()
-        if u and check_password_hash(u["senha_hash"], request.form.get("senha", "")):
+        if u and u["ativo"] and check_password_hash(u["senha_hash"], request.form.get("senha", "")):
             session.clear()
             session.permanent = True
             session.update(uid=u["id"], nome=u["nome"])
@@ -270,33 +296,73 @@ def sair():
 @login_req
 def conta():
     if request.method == "POST":
-        acao = request.form.get("acao")
-        if acao == "senha":
-            u = db().execute("SELECT * FROM usuarios WHERE id=?", (session["uid"],)).fetchone()
-            s1 = request.form.get("nova", "")
-            if not check_password_hash(u["senha_hash"], request.form.get("atual", "")):
-                flash("Senha atual incorreta.", "erro")
-            elif len(s1) < 8 or s1 != request.form.get("nova2"):
-                flash("A nova senha precisa ter 8+ caracteres e conferir nos dois campos.", "erro")
-            else:
-                db().execute("UPDATE usuarios SET senha_hash=? WHERE id=?", (generate_password_hash(s1), u["id"]))
-                db().commit()
-                flash("Senha alterada.", "ok")
-        elif acao == "novo":
-            nome, login_, s1 = (request.form.get(x, "").strip() for x in ("nome", "login", "senha"))
+        u = db().execute("SELECT * FROM usuarios WHERE id=?", (session["uid"],)).fetchone()
+        s1 = request.form.get("nova", "")
+        if not check_password_hash(u["senha_hash"], request.form.get("atual", "")):
+            flash("Senha atual incorreta.", "erro")
+        elif len(s1) < 8 or s1 != request.form.get("nova2"):
+            flash("A nova senha precisa ter 8+ caracteres e conferir nos dois campos.", "erro")
+        else:
+            db().execute("UPDATE usuarios SET senha_hash=? WHERE id=?", (generate_password_hash(s1), u["id"]))
+            db().commit()
+            flash("Senha alterada.", "ok")
+        return redirect(url_for("conta"))
+    return render_template("conta.html")
+
+
+def _admins_ativos(excluir=None):
+    return db().execute("SELECT COUNT(*) FROM usuarios WHERE perfil='admin' AND ativo=1 AND id!=?",
+                        (excluir or 0,)).fetchone()[0]
+
+
+@app.route("/usuarios", methods=["GET", "POST"])
+@admin_req
+def usuarios():
+    c = db()
+    if request.method == "POST":
+        f = request.form
+        acao = f.get("acao")
+        alvo = c.execute("SELECT * FROM usuarios WHERE id=?", (f.get("id") or 0,)).fetchone()
+        if acao == "novo":
+            nome, login_, s1 = (f.get(x, "").strip() for x in ("nome", "login", "senha"))
+            perfil = f.get("perfil") if f.get("perfil") in PERFIS else "sec"
             if not (nome and login_ and len(s1) >= 8):
-                flash("Informe nome, usuário e uma senha com 8+ caracteres.", "erro")
+                flash("Informe nome, usuário e uma senha com 8 ou mais caracteres.", "erro")
             else:
                 try:
-                    db().execute("INSERT INTO usuarios(nome, login, senha_hash) VALUES (?,?,?)",
-                                 (nome, login_.lower(), generate_password_hash(s1)))
-                    db().commit()
-                    flash(f"Usuário {login_} criado.", "ok")
+                    c.execute("INSERT INTO usuarios(nome, login, senha_hash, perfil) VALUES (?,?,?,?)",
+                              (nome, login_.lower(), generate_password_hash(s1), perfil))
+                    flash(f"Usuário {login_.lower()} criado como {PERFIS[perfil]}.", "ok")
                 except sqlite3.IntegrityError:
                     flash("Esse usuário já existe.", "erro")
-        return redirect(url_for("conta"))
-    us = db().execute("SELECT id, nome, login FROM usuarios ORDER BY nome").fetchall()
-    return render_template("conta.html", usuarios=us)
+        elif not alvo:
+            flash("Usuário não encontrado.", "erro")
+        elif acao == "perfil":
+            perfil = f.get("perfil")
+            if perfil not in PERFIS:
+                flash("Perfil inválido.", "erro")
+            elif perfil != "admin" and alvo["perfil"] == "admin" and alvo["ativo"] and not _admins_ativos(alvo["id"]):
+                flash("Precisa existir pelo menos um administrador ativo.", "erro")
+            else:
+                c.execute("UPDATE usuarios SET perfil=? WHERE id=?", (perfil, alvo["id"]))
+                flash(f"{alvo['nome']} agora é {PERFIS[perfil]}.", "ok")
+        elif acao == "ativo":
+            if alvo["ativo"] and alvo["perfil"] == "admin" and not _admins_ativos(alvo["id"]):
+                flash("Precisa existir pelo menos um administrador ativo.", "erro")
+            else:
+                c.execute("UPDATE usuarios SET ativo=1-ativo WHERE id=?", (alvo["id"],))
+                flash(f"{alvo['nome']} {'desativado' if alvo['ativo'] else 'reativado'}.", "ok")
+        elif acao == "senha":
+            s1 = f.get("senha", "")
+            if len(s1) < 8:
+                flash("A nova senha precisa ter 8 ou mais caracteres.", "erro")
+            else:
+                c.execute("UPDATE usuarios SET senha_hash=? WHERE id=?", (generate_password_hash(s1), alvo["id"]))
+                flash(f"Senha de {alvo['nome']} redefinida.", "ok")
+        c.commit()
+        return redirect(url_for("usuarios"))
+    us = c.execute("SELECT id, nome, login, perfil, ativo FROM usuarios ORDER BY ativo DESC, nome").fetchall()
+    return render_template("usuarios.html", usuarios=us, admins=_admins_ativos())
 
 
 # ---------------- painel ----------------
@@ -458,6 +524,16 @@ def editar(iid):
                   (iid,)).fetchone() or abort(404)
     if request.method == "POST":
         f = request.form
+        if g.perfil != "admin":
+            if f.get("acao") == "excluir":
+                flash("Só administradores excluem indicações.", "erro")
+                return redirect(url_for("editar", iid=iid))
+            c.execute("UPDATE indicacoes SET cliente=?, telefone=?, endereco=?, obs=? WHERE id=?",
+                      (f.get("cliente", "").strip(), f.get("telefone", "").strip(), f.get("endereco", "").strip(),
+                       f.get("obs", "").strip() or None, iid))
+            c.commit()
+            flash("Indicação atualizada.", "ok")
+            return redirect(url_for("indicacoes"))
         if f.get("acao") == "excluir":
             c.execute("DELETE FROM indicacoes WHERE id=?", (iid,))
             c.commit()
@@ -609,7 +685,7 @@ def _agendador():
 
 # ---------------- fechamento ----------------
 @app.route("/fechamento")
-@login_req
+@admin_req
 def fechamento():
     c = db()
     lib = c.execute("""SELECT i.*, t.nome tec, t.pix FROM indicacoes i JOIN tecnicos t ON t.id=i.tecnico_id
@@ -630,7 +706,7 @@ def fechamento():
 
 
 @app.route("/fechamento/pagar/<int:tid>", methods=["POST"])
-@login_req
+@admin_req
 def pagar(tid):
     n = db().execute("UPDATE indicacoes SET status='paga', paga_em=?, mes_pago=? "
                      "WHERE tecnico_id=? AND status='liberada'", (hoje().isoformat(), mes_ref(), tid)).rowcount
@@ -650,6 +726,9 @@ def _codigo():
 def tecnicos():
     c = db()
     if request.method == "POST":
+        if g.perfil != "admin":
+            flash("Só administradores alteram técnicos.", "erro")
+            return redirect(url_for("tecnicos"))
         f = request.form
         acao = f.get("acao", "novo")
         if acao == "novo":
@@ -720,7 +799,7 @@ def portal_verificar(codigo):
 
 # ---------------- configurações ----------------
 @app.route("/config", methods=["GET", "POST"])
-@login_req
+@admin_req
 def config():
     c = db()
     if request.method == "POST":
@@ -756,7 +835,7 @@ def config():
 
 
 @app.route("/config/testar", methods=["POST"])
-@login_req
+@admin_req
 def testar():
     conf = cfg()
     f = request.form
@@ -776,7 +855,7 @@ def testar():
 
 
 @app.route("/diagnostico")
-@login_req
+@admin_req
 def diagnostico():
     cpf = so_digitos(request.args.get("cpf", ""))
     res = {}

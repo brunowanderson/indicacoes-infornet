@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% block titulo %}Usuários{% endblock %}
+{% block corpo %}
+<div class="head"><div><h1>Usuários</h1><p>Quem entra no sistema com usuário e senha. Os técnicos usam o link pessoal e não precisam de usuário.</p></div></div>
+<div class="grid2" style="margin-bottom:20px">
+  <div class="card"><h2>Administrador</h2><p class="sub" style="margin:0 0 8px">Acesso completo.</p><ul class="rules"><li>Indicações, técnicos e usuários</li><li>Fechamento do mês e pagamentos</li><li>Configurações do SGP e regras</li></ul></div>
+  <div class="card"><h2>Secretária</h2><p class="sub" style="margin:0 0 8px">Cadastro do dia a dia.</p><ul class="rules"><li>Registra indicações, inclusive as manuais</li><li>Vê a lista e copia o link dos técnicos</li><li>Não vê valores, fechamento, usuários nem configurações</li></ul></div>
+</div>
+<form class="tools" method="post" autocomplete="off"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="acao" value="novo">
+  <input class="grow" name="nome" placeholder="Nome" aria-label="Nome" required>
+  <input name="login" placeholder="Usuário" aria-label="Usuário" autocapitalize="none" required>
+  <input name="senha" type="password" placeholder="Senha (8+ caracteres)" aria-label="Senha" minlength="8" autocomplete="new-password" required>
+  <select name="perfil" aria-label="Perfil"><option value="sec">Secretária</option><option value="admin">Administrador</option></select>
+  <button class="pri">Criar usuário</button></form>
+<div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
+{% for u in usuarios %}{% set ultimo = u.perfil=='admin' and u.ativo and admins<=1 %}<tr {% if not u.ativo %}style="opacity:.55"{% endif %}>
+  <td><b>{{ u.nome }}</b></td><td>{{ u.login }}</td>
+  <td><form method="post" class="tools" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="acao" value="perfil"><input type="hidden" name="id" value="{{ u.id }}">
+    <select name="perfil" aria-label="Perfil de {{ u.nome }}" onchange="this.form.submit()" {% if ultimo %}disabled title="Último administrador ativo"{% endif %}>{% for k, v in PERFIS.items() %}<option value="{{ k }}" {{ 'selected' if u.perfil==k }}>{{ v }}</option>{% endfor %}</select></form></td>
+  <td>{{ 'Ativo' if u.ativo else 'Desativado' }}</td>
+  <td><div class="tools" style="margin:0;flex-wrap:nowrap">
+    {% if not ultimo %}<form method="post" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="acao" value="ativo"><input type="hidden" name="id" value="{{ u.id }}"><button>{{ 'Desativar' if u.ativo else 'Reativar' }}</button></form>{% endif %}
+    <details><summary>Nova senha</summary><form method="post" class="tools" style="margin:8px 0 0"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="acao" value="senha"><input type="hidden" name="id" value="{{ u.id }}"><input name="senha" type="password" minlength="8" placeholder="Nova senha" aria-label="Nova senha de {{ u.nome }}" autocomplete="new-password" required><button class="pri">Salvar</button></form></details>
+  </div></td></tr>
+{% endfor %}
+</tbody></table></div>
+<p class="note">O último administrador ativo não pode ser desativado nem virar secretária, para ninguém ficar trancado fora do sistema. Quem é desativado sai do sistema na próxima página que abrir.</p>
+{% endblock %}

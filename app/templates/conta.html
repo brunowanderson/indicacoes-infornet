@@ -1,19 +1,10 @@
 {% extends "base.html" %}{% block titulo %}Conta{% endblock %}
 {% block corpo %}
-<div class="head"><div><h1>Conta</h1><p>Sua senha e quem mais pode entrar no sistema.</p></div></div>
-<div class="grid2">
-<form class="card" method="post"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="acao" value="senha">
+<div class="head"><div><h1>Minha conta</h1><p>Troque a sua senha de acesso.{% if is_admin %} Para criar ou gerenciar outras pessoas, use a aba <a href="{{ url_for('usuarios') }}">Usuários</a>.{% endif %}</p></div></div>
+<form class="card form" method="post"><input type="hidden" name="csrf" value="{{ csrf() }}">
   <h2>Trocar minha senha</h2>
   <div class="f"><label for="atual">Senha atual</label><input id="atual" name="atual" type="password" required></div>
   <div class="f"><label for="nova">Nova senha</label><input id="nova" name="nova" type="password" minlength="8" required></div>
   <div class="f"><label for="nova2">Repita a nova senha</label><input id="nova2" name="nova2" type="password" minlength="8" required></div>
   <div class="acts"><button class="pri">Trocar senha</button></div></form>
-<div class="card"><h2>Administradores</h2>
-  <ul class="rules">{% for u in usuarios %}<li>{{ u.nome }} ({{ u.login }})</li>{% endfor %}</ul>
-  <form method="post" style="margin-top:14px"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="acao" value="novo">
-    <div class="f"><label for="n_nome">Nome</label><input id="n_nome" name="nome" required></div>
-    <div class="f"><label for="n_login">Usuário</label><input id="n_login" name="login" autocapitalize="none" required></div>
-    <div class="f"><label for="n_senha">Senha (8+ caracteres)</label><input id="n_senha" name="senha" type="password" minlength="8" required></div>
-    <div class="acts"><button>Adicionar administrador</button></div></form></div>
-</div>
 {% endblock %}

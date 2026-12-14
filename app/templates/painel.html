@@ -1,18 +1,18 @@
 {% extends "base.html" %}{% block titulo %}Painel{% endblock %}
 {% block corpo %}
 <div class="head"><div><h1>{{ titulo }}</h1><p>Resumo das indicações e do que será pago no fechamento.</p></div>
-{% if not sgp_ok %}<a class="btn pri" href="{{ url_for('config') }}">Configurar o SGP</a>{% endif %}</div>
+{% if not sgp_ok and is_admin %}<a class="btn pri" href="{{ url_for('config') }}">Configurar o SGP</a>{% endif %}</div>
 <div class="kpis">
-  <div class="kpi hot"><b>{{ kpi.pagar|brl }}</b><span>a pagar no próximo fechamento</span></div>
+  {% if is_admin %}<div class="kpi hot"><b>{{ kpi.pagar|brl }}</b><span>a pagar no próximo fechamento</span></div>{% endif %}
   <div class="kpi"><b>{{ kpi.mes }}</b><span>indicações registradas neste mês</span></div>
   <div class="kpi"><b>{{ kpi.conv }}%</b><span>das indicações viraram cliente</span></div>
-  <div class="kpi"><b>{{ kpi.pago_ano|brl }}</b><span>já pago em comissões no ano</span></div>
+  {% if is_admin %}<div class="kpi"><b>{{ kpi.pago_ano|brl }}</b><span>já pago em comissões no ano</span></div>{% endif %}
 </div>
 <div class="grid2">
   <div class="card"><h2>Indicações por técnico no ano</h2>
-    {% for r in rank %}<div class="bar"><span>{{ r.nome }}</span><span class="t"><i style="width:{{ (r.q / mx * 100)|round(1) }}%"></i></span><span class="num">{{ r.q }} · {{ r.v|brl }}</span></div>
+    {% for r in rank %}<div class="bar"><span>{{ r.nome }}</span><span class="t"><i style="width:{{ (r.q / mx * 100)|round(1) }}%"></i></span><span class="num">{{ r.q }}{% if is_admin %} · {{ r.v|brl }}{% endif %}</span></div>
     {% else %}<p class="empty">Cadastre os técnicos para começar.</p>{% endfor %}
-    <p class="note">Quantidade de indicações e total de comissões liberadas ou pagas.</p></div>
+    <p class="note">Quantidade de indicações{% if is_admin %} e total de comissões liberadas ou pagas{% endif %}.</p></div>
   <div class="card"><h2>Onde estão as indicações</h2>
     <div class="flow">{% for s, n in fluxo.items() %}<div><b>{{ n }}</b><span>{{ STATUS[s] }}</span></div>{% endfor %}</div>
     <p class="note">{% if ult %}Última consulta ao SGP: {{ ult.quando|dthr }} — {{ ult.resumo }}{% else %}O SGP ainda não foi consultado.{% endif %}</p>
