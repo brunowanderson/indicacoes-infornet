@@ -1,7 +1,12 @@
-{% extends "base.html" %}{% block titulo %}Entrar{% endblock %}{% block topo %}{% endblock %}
-{% block corpo %}<div class="centro"><form class="card" method="post">
-<input type="hidden" name="csrf" value="{{ csrf() }}">
-<img class="logo-login" src="{{ url_for('static', filename='logo-infornet.png') }}" alt="InforNet — Conexão sem limites">
-<div class="f"><label for="login">Usuário</label><input id="login" name="login" autocapitalize="none" autofocus required></div>
-<div class="f"><label for="senha">Senha</label><input id="senha" name="senha" type="password" required></div>
-<div class="acts"><button class="pri">Entrar</button></div></form></div>{% endblock %}
+{% extends "auth_base.html" %}{% block titulo %}Entrar{% endblock %}
+{% block form %}
+    <h2>Entrar</h2>
+    <p class="lg-sub">Use o usuário e a senha que o administrador criou para você.</p>
+    <div class="lg-f"><label for="login">Usuário</label>
+      <div class="lg-campo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><input id="login" name="login" type="text" autocomplete="username" placeholder="seu.usuario" autocapitalize="none" spellcheck="false" autofocus value="{{ request.form.get('login','') }}" required></div></div>
+    <div class="lg-f"><label for="senha">Senha</label>
+      <div class="lg-campo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><input id="senha" name="senha" type="password" autocomplete="current-password" placeholder="••••••••"  required><button type="button" class="lg-olho" aria-label="Mostrar senha" aria-pressed="false" data-olho="senha"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+    <button class="lg-entrar">Entrar <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <p class="lg-ajuda">Esqueceu a senha? Fale com o administrador do sistema.</p>
+    <p class="lg-tecnico"><b>É técnico?</b> Você não precisa de login: use o seu link pessoal de indicações.</p>
+{% endblock %}

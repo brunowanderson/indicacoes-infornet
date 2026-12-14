@@ -228,20 +228,22 @@ class SGP:
             pago = bool(dpag) or any(w in st_txt for w in ("pago", "quitado", "baixado", "liquidado"))
             if any(w in st_txt for w in ("aberto", "cancelad", "vencido")) and not dpag:
                 pago = False
+            cancelado = "cancel" in st_txt or bool(to_date(pick(t, "dataCancelamento", "data_cancelamento")))
             out.append({
                 "id": str(pick(t, "id", "titulo", "tituloId", "nossoNumero", default="")),
                 "contrato": str(pick(t, "contrato", "contratoId", "clienteContrato", default="")),
                 "vencimento": to_date(pick(t, "vencimento", "dataVencimento", "data_vencimento",
                                            "vencimentoOriginal")),
                 "valor": to_float(pick(t, "valorOriginal", "valor_original", "valor", "valorTitulo")),
-                "pago": pago,
+                "pago": pago and not cancelado,
+                "cancelado": cancelado,
                 "data_pagamento": dpag,
             })
         return out
 
     def primeira_mensalidade(self, cpf, contrato_id=None, desde=None):
         """Primeira fatura do contrato (por vencimento). Ignora títulos antigos de ex-cliente."""
-        ts = self.titulos(cpf)
+        ts = [t for t in self.titulos(cpf) if not t["cancelado"]]  # fatura cancelada não conta
         if contrato_id:
             do_contrato = [t for t in ts if t["contrato"] == str(contrato_id)]
             if do_contrato or any(t["contrato"] for t in ts):

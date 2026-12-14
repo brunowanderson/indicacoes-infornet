@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block titulo %}{% endblock %} · InforNet</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='icone.png') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+<style>.lg-body{font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}*{box-sizing:border-box;min-width:0}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}</style>
+</head>
+<body class="lg-body">
+<div class="lg-tela">
+<section class="lg-marca" aria-label="InforNet · Controle de indicações">
+  <div>
+    <h1>Controle de indicações</h1>
+    <p>Acompanhe cada cliente indicado pelos técnicos, da instalação até a comissão paga.</p>
+  </div>
+  <svg class="lg-rota" viewBox="0 0 520 210" role="img" aria-label="Caminho da indicação: técnico indica, cliente é instalado, comissão é liberada">
+    <defs><linearGradient id="fibra" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient></defs>
+    <path d="M60 150 C150 150 150 60 260 60 S370 150 460 150" fill="none" stroke="url(#fibra)" stroke-width="4" stroke-linecap="round"/>
+    <path class="lg-luz" d="M60 150 C150 150 150 60 260 60 S370 150 460 150" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+    <g transform="translate(60 150)"><circle r="34" fill="#fff" fill-opacity=".16"/><circle r="24" fill="#fff"/>
+      <g transform="scale(1.15)"><circle cy="-6" r="7" fill="#2eaa4a"/><path d="M-12 12a12 10 0 0 1 24 0" fill="#2eaa4a"/></g></g>
+    <g transform="translate(260 60)"><circle r="34" fill="#fff" fill-opacity=".16"/><circle r="24" fill="#fff"/>
+      <g transform="scale(1.45)"><path d="M-10 1 0-8 10 1V10H-10Z" fill="#2d5f8a"/><path d="M-5 0a7 7 0 0 1 10 0M-2.6 3a3.6 3.6 0 0 1 5.2 0" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/><circle cy="6" r="1.2" fill="#fff"/></g></g>
+    <g transform="translate(460 150)"><circle r="34" fill="#fff" fill-opacity=".16"/><circle r="24" fill="#fff"/>
+      <circle r="11" fill="none" stroke="#2eaa4a" stroke-width="3"/><path d="M0-5v10M-3.5-2.5h5.5a2.5 2.5 0 0 1 0 5h-4a2.5 2.5 0 0 0 0 5H3.5" stroke="#2eaa4a" stroke-width="2" fill="none" stroke-linecap="round" transform="scale(.7)"/></g>
+  </svg>
+  <ol class="lg-passos">
+    <li><b>Técnico indica</b>Pelo link pessoal ou pelo grupo</li>
+    <li><b>Cliente instalado</b>O SGP confirma o contrato</li>
+    <li><b>Comissão liberada</b>Com a 1ª mensalidade paga</li>
+  </ol>
+  <div class="lg-rodape">InforNet · Conexão sem limites</div>
+</section>
+<main class="lg-lado">
+  <form class="lg-form" method="post" autocomplete="on">
+    <input type="hidden" name="csrf" value="{{ csrf() }}">
+    <img src="{{ url_for('static', filename='logo-infornet.png') }}" alt="InforNet — Conexão sem limites" width="993" height="240">
+    {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="lg-erro" role="alert" {% if cat=='ok' %}style="background:#e3f5e7;color:#1f8a39"{% endif %}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 17h.01"/></svg><span>{{ msg }}</span></div>{% endfor %}
+    {% block form %}{% endblock %}
+  </form>
+</main>
+</div>
+<script>document.querySelectorAll('[data-olho]').forEach(o=>o.addEventListener('click',()=>{const s=document.getElementById(o.dataset.olho),v=s.type==='password';s.type=v?'text':'password';o.setAttribute('aria-pressed',v);o.setAttribute('aria-label',v?'Ocultar senha':'Mostrar senha')}));</script>
+</body>
+</html>
