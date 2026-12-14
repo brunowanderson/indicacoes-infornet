@@ -427,8 +427,13 @@ def verificar_cpf(cpf, tardio=False):
     if tipo == "ex":
         if conf.get("ex_conta") != "1":
             return {"ok": False, "tipo": "ex", "msg": "Ex-cliente no SGP. Pela regra atual, não conta como indicação.", "contratos": cs}
-        return {"ok": True, "tipo": "ex", "msg": "Ex-cliente no SGP. Conta como indicação de retorno.", "contratos": cs,
+        return {"ok": True, "tipo": "ex", "msg": "Ex-cliente no SGP (contrato antigo encerrado). Conta como indicação de retorno.", "contratos": cs,
                 **_dados(cs)}
+    if tipo == "pendente":
+        antigo = any(not c["pendente"] for c in cs)
+        return {"ok": True, "tipo": "pendente", "contratos": cs, **_dados(cs), "retorno": antigo,
+                "msg": ("Ex-cliente com contrato novo no SGP, aguardando ativação. Pode registrar (conta como retorno)."
+                        if antigo else "Cliente novo, já cadastrado no SGP e aguardando ativação. Pode registrar.")}
     return {"ok": True, "tipo": "novo", "msg": "Não encontrado no SGP. Cliente novo, pode registrar.", "contratos": []}
 
 
@@ -450,12 +455,13 @@ def registrar(tecnico_id, cliente, cpf, telefone, endereco, origem, forcar=False
         return v
     cs = v.get("contratos", [])
     if tardio:
-        # só os contratos encerrados são "antigos"; o ativo é o da indicação
-        antigos = ",".join(c["id"] for c in cs if c["status"] not in (1, 4))
-        retorno = 1 if any(c["status"] not in (1, 4) for c in cs) else 0
+        # só os contratos encerrados são "antigos"; o ativo (ou o novo aguardando ativação) é o da indicação
+        velhos = [c for c in cs if c["status"] not in (1, 4) and not c.get("pendente")]
     else:
-        antigos = ",".join(c["id"] for c in cs)
-        retorno = 1 if v["tipo"] == "ex" else 0
+        # o contrato novo aguardando ativação NÃO é antigo: quando ele ativar, a indicação avança
+        velhos = [c for c in cs if not c.get("pendente")]
+    antigos = ",".join(c["id"] for c in velhos)
+    retorno = 1 if (v["tipo"] == "ex" or v.get("retorno") or (tardio and velhos)) else 0
     if v["tipo"] == "erro":
         obs = (obs + " " if obs else "") + "Registrada sem consulta ao SGP (SGP indisponível)."
     ref = ref_data if (tardio and ref_data) else hoje().isoformat()

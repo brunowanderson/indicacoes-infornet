@@ -18,10 +18,10 @@ small,.mut{color:var(--mut)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 
 .top{background:linear-gradient(100deg,var(--g) 0%,#23934a 55%,#2d5f8a 100%);color:#fff}
-.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding-top:18px}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding-top:10px}
 .brand{display:flex;align-items:center;gap:10px;font-family:Barlow,sans-serif;font-weight:700;font-size:22px;color:#fff;text-decoration:none}
 .brand small{font:500 14px Inter,sans-serif;color:#e6ffe9}
-.quem{margin-left:auto;font-size:14px;color:#e6ffe9}.quem a{color:#fff}
+.quem{margin-left:auto;font-size:14px;color:#4a5a50}.quem a{color:#2d5f8a}
 nav{display:flex;flex-wrap:wrap;gap:4px;width:100%}
 nav a{color:#fff;text-decoration:none;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:500;opacity:.85;min-height:44px}
 nav a.on{background:var(--bg);color:var(--ink);opacity:1;font-weight:600}
@@ -104,3 +104,9 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 .f input.auto{background:light-dark(#f1f8f3,#16261c);border-color:var(--g)}
 .sgp[hidden]{display:none!important}
 [hidden]{display:none!important}
+.logobar{background:#fff;border-bottom:1px solid #e2e9e4;color-scheme:light}
+.logobar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-top:12px;padding-bottom:12px}
+.logobar img{height:46px;width:auto;display:block}
+.logobar .sis{font:600 15px Inter,sans-serif;color:#2d5f8a;border-left:2px solid #e2e9e4;padding-left:16px}
+@media(max-width:520px){.logobar img{height:36px}.logobar .sis{border:0;padding:0;width:100%}}
+.logo-login{display:block;width:100%;max-width:280px;height:auto;margin:0 auto 18px}

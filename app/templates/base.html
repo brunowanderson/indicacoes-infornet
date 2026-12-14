@@ -7,16 +7,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='icone.png') }}">
 </head>
 <body>
 {% block topo %}
+<div class="logobar"><div class="wrap">
+  <a href="{{ url_for('painel') }}"><img src="{{ url_for('static', filename='logo-infornet.png') }}" alt="InforNet — Conexão sem limites" width="993" height="240"></a>
+  <span class="sis">Controle de indicações</span>
+  {% if usuario %}<span class="quem">{{ usuario }}{% if not is_admin %} (Secretária){% endif %} · <a href="{{ url_for('conta') }}">Conta</a> · <a href="{{ url_for('sair') }}">Sair</a></span>{% endif %}
+</div></div>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="{{ url_for('painel') }}">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="#fff" opacity=".18"/><path d="M8 20a12 12 0 0 1 18 0M11.5 23.5a7 7 0 0 1 11 0" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="17" cy="26.5" r="2.2" fill="#fff"/></svg>
-      <span>InforNet <small>· Controle de indicações</small></span>
-    </a>
-    {% if usuario %}<span class="quem">{{ usuario }}{% if not is_admin %} (Secretária){% endif %} · <a href="{{ url_for('conta') }}">Conta</a> · <a href="{{ url_for('sair') }}">Sair</a></span>{% endif %}
     <nav>
       {% set ep = request.endpoint %}
       <a href="{{ url_for('painel') }}" class="{{ 'on' if ep=='painel' }}">Painel</a>

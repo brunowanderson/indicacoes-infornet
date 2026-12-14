@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block titulo %}Primeiro acesso{% endblock %}{% block topo %}{% endblock %}
 {% block corpo %}<div class="centro"><form class="card" method="post">
 <input type="hidden" name="csrf" value="{{ csrf() }}">
-<h1 style="font-size:30px;margin-bottom:6px">Primeiro acesso</h1><p class="sub" style="margin:0 0 16px">Crie o usuário administrador do sistema de indicações.</p>
+<img class="logo-login" src="{{ url_for('static', filename='logo-infornet.png') }}" alt="InforNet — Conexão sem limites"><h1 style="font-size:30px;margin-bottom:6px">Primeiro acesso</h1><p class="sub" style="margin:0 0 16px">Crie o usuário administrador do sistema de indicações.</p>
 <div class="f"><label for="nome">Seu nome</label><input id="nome" name="nome" required></div>
 <div class="f"><label for="login">Usuário</label><input id="login" name="login" autocapitalize="none" required></div>
 <div class="f"><label for="senha">Senha (mínimo 8 caracteres)</label><input id="senha" name="senha" type="password" minlength="8" required></div>

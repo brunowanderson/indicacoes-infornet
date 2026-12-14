@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block titulo %}Minhas indicações{% endblock %}
-{% block topo %}<header class="top"><div class="wrap" style="padding-bottom:18px"><span class="brand"><span>InforNet <small>· Indicações de {{ t.nome }}</small></span></span></div></header>{% endblock %}
+{% block topo %}<div class="logobar"><div class="wrap"><img src="{{ url_for('static', filename='logo-infornet.png') }}" alt="InforNet — Conexão sem limites" width="993" height="240"><span class="sis">Indicações de {{ t.nome }}</span></div></div>{% endblock %}
 {% block corpo %}
 <div class="kpis">
   <div class="kpi hot"><b>{{ soma.liberada|brl }}</b><span>a receber no próximo fechamento</span></div>

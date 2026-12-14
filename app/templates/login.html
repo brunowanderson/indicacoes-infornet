@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block titulo %}Entrar{% endblock %}{% block topo %}{% endblock %}
 {% block corpo %}<div class="centro"><form class="card" method="post">
 <input type="hidden" name="csrf" value="{{ csrf() }}">
-<h1 style="font-size:30px;margin-bottom:16px">InforNet · Indicações</h1>
+<img class="logo-login" src="{{ url_for('static', filename='logo-infornet.png') }}" alt="InforNet — Conexão sem limites">
 <div class="f"><label for="login">Usuário</label><input id="login" name="login" autocapitalize="none" autofocus required></div>
 <div class="f"><label for="senha">Senha</label><input id="senha" name="senha" type="password" required></div>
 <div class="acts"><button class="pri">Entrar</button></div></form></div>{% endblock %}

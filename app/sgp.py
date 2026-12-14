@@ -61,6 +61,9 @@ def to_float(v):
         return None
 
 
+DIAS_CONTRATO_NOVO = 60  # contrato Inativo cadastrado há até 60 dias = cliente novo aguardando ativação
+
+
 def to_date(v):
     if not v:
         return None
@@ -120,6 +123,12 @@ def contato(*objs):
             tel = tel or _texto(pick(f, "celular", "telefoneCelular", "telefones", "telefone", "fone", "contatos"))
             end = end or _texto(pick(f, "enderecoInstalacao", "endereco_instalacao", "endereco", "enderecos",
                                      "logradouro"))
+            if not end and pick(f, "endereco_logradouro", "endereco_bairro"):
+                # formato do SGP: endereco_logradouro, endereco_numero, endereco_complemento, endereco_bairro...
+                rua = ", ".join(str(x).strip() for x in (pick(f, "endereco_logradouro"), pick(f, "endereco_numero"))
+                               if x not in (None, "") and str(x).strip())
+                partes = [rua, pick(f, "endereco_complemento"), pick(f, "endereco_bairro"), pick(f, "endereco_cidade")]
+                end = " \u00b7 ".join(str(x).strip() for x in partes if x not in (None, "") and str(x).strip())
             if not end and pick(f, "bairro"):
                 end = _texto(f)
     return tel[:60], end[:160]
@@ -182,8 +191,13 @@ class SGP:
             except (TypeError, ValueError):
                 low = st_txt.lower()
                 st_num = 1 if "ativ" in low and "inativ" not in low else (4 if "suspen" in low else 2)
+            cad = to_date(pick(c, "dataCadastro", "data_cadastro", "cadastro"))
+            # No SGP o contrato novo nasce "Inativo" e só vira "Ativo" na instalação.
+            pendente = st_num == 2 and bool(cad) and (date.today() - cad).days <= DIAS_CONTRATO_NOVO
             out.append({
                 "id": str(pick(c, "contratoId", "contrato", "id", default="")),
+                "cadastro": cad.isoformat() if cad else "",
+                "pendente": pendente,
                 "status": st_num,            # 1=Ativo, 2=Inativo, 4=Suspenso
                 "status_txt": st_txt,
                 "nome": str(pick(c, "razaoSocial", "nome", "nomeCliente", default="") or ""),
@@ -193,12 +207,15 @@ class SGP:
         return out
 
     def situacao(self, cpf):
-        """'novo', 'ex' (só contratos inativos/cancelados) ou 'ativo' (ativo ou suspenso)."""
+        """'novo' (não está no SGP), 'pendente' (contrato novo aguardando ativação),
+        'ex' (só contratos antigos encerrados) ou 'ativo' (ativo ou suspenso)."""
         cs = self.contratos(cpf)
         if not cs:
             return "novo", cs
         if any(c["status"] in (1, 4) for c in cs):
             return "ativo", cs
+        if any(c["pendente"] for c in cs):
+            return "pendente", cs
         return "ex", cs
 
     def titulos(self, cpf):
